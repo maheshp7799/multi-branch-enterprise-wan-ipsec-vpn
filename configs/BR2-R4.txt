@@ -1,0 +1,119 @@
+! ==================================================================
+! BR2-R4  |  Cisco 2911  |  Branch 2 router (VLANs + router-on-a-stick)
+! VPN spoke + PAT + DHCP per VLAN + inter-VLAN routing
+! Links: G0/0 -> BR2-S4 F0/24 (802.1Q trunk)   G0/1 -> ISP-R2 G0/0
+! VLAN 10 STAFF 172.16.30.0/24 | VLAN 20 ADMIN 172.16.31.0/24 | VLAN 99 NATIVE
+! ==================================================================
+enable
+configure terminal
+hostname BR2-R4
+no ip domain-lookup
+
+! --- Router-on-a-stick ---
+interface GigabitEthernet0/0
+ description Trunk_to_BR2-S4
+ no ip address
+ no shutdown
+ exit
+interface GigabitEthernet0/0.10
+ description VLAN10_STAFF
+ encapsulation dot1Q 10
+ ip address 172.16.30.1 255.255.255.0
+ exit
+interface GigabitEthernet0/0.20
+ description VLAN20_ADMIN
+ encapsulation dot1Q 20
+ ip address 172.16.31.1 255.255.255.0
+ exit
+interface GigabitEthernet0/0.99
+ description VLAN99_NATIVE
+ encapsulation dot1Q 99 native
+ exit
+interface GigabitEthernet0/1
+ description To_ISP-R2
+ ip address 10.30.30.2 255.255.255.252
+ no shutdown
+ exit
+ip route 0.0.0.0 0.0.0.0 10.30.30.1
+
+! --- Device hardening ---
+service password-encryption
+security passwords min-length 10
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY - all activity is logged ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line console 0
+ password ciscoconpa55
+ login
+ exec-timeout 15 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ login local
+ exec-timeout 15 0
+ exit
+login block-for 60 attempts 2 within 30
+
+! --- DHCP per VLAN (.1-.10 reserved) ---
+ip dhcp excluded-address 172.16.30.1 172.16.30.10
+ip dhcp excluded-address 172.16.31.1 172.16.31.10
+ip dhcp pool BR2-STAFF
+ network 172.16.30.0 255.255.255.0
+ default-router 172.16.30.1
+ dns-server 209.165.201.5
+ exit
+ip dhcp pool BR2-ADMIN
+ network 172.16.31.0 255.255.255.0
+ default-router 172.16.31.1
+ dns-server 209.165.201.5
+ exit
+
+! --- Security license ---
+license boot module c2900 technology-package securityk9
+! Accept, then: end / copy running-config startup-config / reload, and continue.
+
+! --- PAT to the Internet, VPN traffic exempt ---
+access-list 100 deny   ip 172.16.30.0 0.0.1.255 209.165.201.0 0.0.0.15
+access-list 100 deny   ip 172.16.30.0 0.0.1.255 172.16.10.0 0.0.0.255
+access-list 100 permit ip 172.16.30.0 0.0.1.255 any
+ip nat inside source list 100 interface GigabitEthernet0/1 overload
+interface GigabitEthernet0/0.10
+ ip nat inside
+ exit
+interface GigabitEthernet0/0.20
+ ip nat inside
+ exit
+interface GigabitEthernet0/1
+ ip nat outside
+ exit
+
+! --- IPsec VPN to HQ-R1 (mirror of HQ-R1 ACL 120) ---
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+ lifetime 3600
+ exit
+crypto isakmp key vpnBR2pa55 address 10.10.10.1
+crypto ipsec transform-set VPN-SET esp-aes 256 esp-sha-hmac
+access-list 120 permit ip 172.16.30.0 0.0.1.255 209.165.201.0 0.0.0.15
+access-list 120 permit ip 172.16.30.0 0.0.1.255 172.16.10.0 0.0.0.255
+crypto map VPN-MAP 10 ipsec-isakmp
+ set peer 10.10.10.1
+ set transform-set VPN-SET
+ set pfs group5
+ match address 120
+ exit
+interface GigabitEthernet0/1
+ crypto map VPN-MAP
+ exit
+
+end
+copy running-config startup-config

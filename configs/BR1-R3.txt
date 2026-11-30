@@ -1,0 +1,133 @@
+! ==================================================================
+! BR1-R3  |  Cisco 2911 (+ HWIC-2T in slot 0/3)  |  Branch 1 (HCM) router
+! VPN spoke + PAT + DHCP + Zone-Based Firewall
+! Links: G0/0 -> BR1-S3 F0/24   S0/3/1 -> ISP-R2 S0/3/1
+! ==================================================================
+enable
+configure terminal
+hostname BR1-R3
+no ip domain-lookup
+
+interface GigabitEthernet0/0
+ description BR1_LAN
+ ip address 172.16.10.1 255.255.255.0
+ no shutdown
+ exit
+interface Serial0/3/1
+ description To_ISP-R2
+ ip address 10.20.20.2 255.255.255.252
+ no shutdown
+ exit
+ip route 0.0.0.0 0.0.0.0 10.20.20.1
+
+! --- Device hardening ---
+service password-encryption
+security passwords min-length 10
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY - all activity is logged ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line console 0
+ password ciscoconpa55
+ login
+ exec-timeout 15 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ login local
+ exec-timeout 15 0
+ exit
+login block-for 60 attempts 2 within 30
+
+! --- DHCP for the branch LAN (.1-.30 reserved for router, switch and servers) ---
+ip dhcp excluded-address 172.16.10.1 172.16.10.30
+ip dhcp pool BR1-LAN
+ network 172.16.10.0 255.255.255.0
+ default-router 172.16.10.1
+ dns-server 209.165.201.5
+ exit
+
+! --- Security license ---
+license boot module c2900 technology-package securityk9
+! Accept, then: end / copy running-config startup-config / reload, and continue.
+
+! --- PAT to the Internet, VPN traffic exempt ---
+access-list 100 deny   ip 172.16.10.0 0.0.0.255 209.165.201.0 0.0.0.15
+access-list 100 deny   ip 172.16.10.0 0.0.0.255 172.16.30.0 0.0.1.255
+access-list 100 permit ip 172.16.10.0 0.0.0.255 any
+ip nat inside source list 100 interface Serial0/3/1 overload
+interface GigabitEthernet0/0
+ ip nat inside
+ exit
+interface Serial0/3/1
+ ip nat outside
+ exit
+
+! --- IPsec VPN to HQ-R1 (mirror of HQ-R1 ACL 110) ---
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+ lifetime 3600
+ exit
+crypto isakmp key vpnBR1pa55 address 10.10.10.1
+crypto ipsec transform-set VPN-SET esp-aes 256 esp-sha-hmac
+access-list 110 permit ip 172.16.10.0 0.0.0.255 209.165.201.0 0.0.0.15
+access-list 110 permit ip 172.16.10.0 0.0.0.255 172.16.30.0 0.0.1.255
+crypto map VPN-MAP 10 ipsec-isakmp
+ set peer 10.10.10.1
+ set transform-set VPN-SET
+ set pfs group5
+ match address 110
+ exit
+interface Serial0/3/1
+ crypto map VPN-MAP
+ exit
+
+! --- Zone-Based Firewall (separate ACLs from VPN/NAT) ---
+zone security IN-ZONE
+ exit
+zone security OUT-ZONE
+ exit
+! LAN may start any session outbound
+access-list 101 permit ip 172.16.10.0 0.0.0.255 any
+! From outside, only decrypted VPN traffic (HQ and Branch 2) may start sessions
+access-list 102 permit ip 209.165.201.0 0.0.0.15 172.16.10.0 0.0.0.255
+access-list 102 permit ip 172.16.30.0 0.0.1.255 172.16.10.0 0.0.0.255
+class-map type inspect match-all LAN-OUT-CMAP
+ match access-group 101
+ exit
+class-map type inspect match-all VPN-IN-CMAP
+ match access-group 102
+ exit
+policy-map type inspect IN-2-OUT-PMAP
+ class type inspect LAN-OUT-CMAP
+  inspect
+  exit
+ exit
+policy-map type inspect OUT-2-IN-PMAP
+ class type inspect VPN-IN-CMAP
+  inspect
+  exit
+ exit
+zone-pair security IN-2-OUT-ZP source IN-ZONE destination OUT-ZONE
+ service-policy type inspect IN-2-OUT-PMAP
+ exit
+zone-pair security OUT-2-IN-ZP source OUT-ZONE destination IN-ZONE
+ service-policy type inspect OUT-2-IN-PMAP
+ exit
+interface GigabitEthernet0/0
+ zone-member security IN-ZONE
+ exit
+interface Serial0/3/1
+ zone-member security OUT-ZONE
+ exit
+
+end
+copy running-config startup-config

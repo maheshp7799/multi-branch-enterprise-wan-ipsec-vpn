@@ -1,0 +1,92 @@
+! ==================================================================
+! BR2-S4  |  Cisco 2960  |  Branch 2 access switch (VLANs)
+! F0/1 PC-Staff (VLAN 10)   F0/2 PC-Admin (VLAN 20)   F0/24 trunk -> BR2-R4 G0/0
+! ==================================================================
+enable
+configure terminal
+hostname BR2-S4
+no ip domain-lookup
+
+service password-encryption
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line console 0
+ password ciscoconpa55
+ login
+ exec-timeout 5 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ login local
+ exec-timeout 5 0
+ exit
+
+! --- VLANs ---
+vlan 10
+ name STAFF
+ exit
+vlan 20
+ name ADMIN
+ exit
+vlan 99
+ name NATIVE
+ exit
+
+! --- Management SVI in the ADMIN VLAN ---
+interface vlan 20
+ ip address 172.16.31.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 172.16.31.1
+
+! --- Trunk to router-on-a-stick ---
+interface FastEthernet0/24
+ description Trunk_to_BR2-R4
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,99
+ switchport nonegotiate
+ exit
+
+! --- Access ports ---
+interface FastEthernet0/1
+ description PC-Staff
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+interface FastEthernet0/2
+ description PC-Admin
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+
+interface range FastEthernet0/3 - 23
+ description UNUSED
+ shutdown
+ exit
+interface range GigabitEthernet0/1 - 2
+ description UNUSED
+ shutdown
+ exit
+
+end
+copy running-config startup-config

@@ -1,0 +1,95 @@
+! ==================================================================
+! HQ-R1  |  Cisco 2911  |  HQ edge router + IPsec VPN hub
+! Links: G0/0 -> HQ-ASA outside (G1/2)   S0/3/0 -> ISP-R2 S0/3/0
+! ==================================================================
+enable
+configure terminal
+hostname HQ-R1
+no ip domain-lookup
+
+! --- Interfaces ---
+interface GigabitEthernet0/0
+ description To_HQ-ASA_outside
+ ip address 209.165.201.1 255.255.255.240
+ no shutdown
+ exit
+interface Serial0/3/0
+ description To_ISP-R2
+ ip address 10.10.10.1 255.255.255.252
+ no shutdown
+ exit
+
+! --- Routing: default to ISP, OSPF area 0 with the ASA ---
+ip route 0.0.0.0 0.0.0.0 10.10.10.2
+router ospf 1
+ router-id 1.1.1.1
+ network 209.165.201.0 0.0.0.15 area 0
+ default-information originate
+ exit
+
+! --- Device hardening ---
+service password-encryption
+security passwords min-length 10
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY - all activity is logged ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+aaa new-model
+radius-server host 209.165.201.5 key radiuskey123
+aaa authentication login default group radius local
+line console 0
+ exec-timeout 15 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ exec-timeout 15 0
+ exit
+login block-for 60 attempts 2 within 30
+login on-failure log
+
+! --- Security license (needed for IPsec) ---
+license boot module c2900 technology-package securityk9
+! Accept the EULA, then:  end / copy running-config startup-config / reload
+! After the reload:        enable / configure terminal, and continue below.
+
+! --- IPsec site-to-site VPN (hub) ---
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+ lifetime 3600
+ exit
+crypto isakmp key vpnBR1pa55 address 10.20.20.2
+crypto isakmp key vpnBR2pa55 address 10.30.30.2
+crypto ipsec transform-set VPN-SET esp-aes 256 esp-sha-hmac
+
+! Interesting traffic. Line 2 of each ACL carries branch-to-branch traffic through the hub.
+access-list 110 permit ip 209.165.201.0 0.0.0.15 172.16.10.0 0.0.0.255
+access-list 110 permit ip 172.16.30.0 0.0.1.255 172.16.10.0 0.0.0.255
+access-list 120 permit ip 209.165.201.0 0.0.0.15 172.16.30.0 0.0.1.255
+access-list 120 permit ip 172.16.10.0 0.0.0.255 172.16.30.0 0.0.1.255
+
+crypto map VPN-MAP 10 ipsec-isakmp
+ set peer 10.20.20.2
+ set transform-set VPN-SET
+ set pfs group5
+ match address 110
+ exit
+crypto map VPN-MAP 20 ipsec-isakmp
+ set peer 10.30.30.2
+ set transform-set VPN-SET
+ set pfs group5
+ match address 120
+ exit
+interface Serial0/3/0
+ crypto map VPN-MAP
+ exit
+
+end
+copy running-config startup-config

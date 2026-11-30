@@ -1,0 +1,61 @@
+! ==================================================================
+! BR1-S3  |  Cisco 2960  |  Branch 1 (HCM) access switch
+! F0/1 PC-HCM   F0/2 Server1   F0/24 -> BR1-R3 G0/0
+! ==================================================================
+enable
+configure terminal
+hostname BR1-S3
+no ip domain-lookup
+
+service password-encryption
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line console 0
+ password ciscoconpa55
+ login
+ exec-timeout 5 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ login local
+ exec-timeout 5 0
+ exit
+
+interface vlan 1
+ ip address 172.16.10.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 172.16.10.1
+
+interface FastEthernet0/24
+ description Uplink_to_BR1-R3
+ switchport mode access
+ exit
+interface range FastEthernet0/1 - 2
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+
+interface range FastEthernet0/3 - 23
+ description UNUSED
+ shutdown
+ exit
+interface range GigabitEthernet0/1 - 2
+ description UNUSED
+ shutdown
+ exit
+
+end
+copy running-config startup-config

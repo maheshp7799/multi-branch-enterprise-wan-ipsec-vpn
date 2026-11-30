@@ -1,0 +1,85 @@
+! ==================================================================
+! HQ-ASA  |  Cisco ASA 5506-X  |  HQ perimeter firewall
+! G1/1 dmz (50) -> DMZ-SW   G1/2 outside (0) -> HQ-R1 G0/0   G1/3 inside (100) -> HQ-S1 F0/24
+! ==================================================================
+enable
+configure terminal
+hostname HQ-ASA
+domain-name enterprise.lab
+enable password ciscoenapa55
+
+! --- Interfaces and security levels ---
+interface GigabitEthernet1/1
+ nameif dmz
+ security-level 50
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+ exit
+interface GigabitEthernet1/2
+ nameif outside
+ security-level 0
+ ip address 209.165.201.2 255.255.255.240
+ no shutdown
+ exit
+interface GigabitEthernet1/3
+ nameif inside
+ security-level 100
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+
+! --- Routing ---
+route outside 0.0.0.0 0.0.0.0 209.165.201.1
+router ospf 1
+ network 192.168.1.0 255.255.255.0 area 0
+ network 192.168.2.0 255.255.255.0 area 0
+ network 209.165.201.0 255.255.255.240 area 0
+ exit
+
+! --- NAT ---
+! PAT: inside users share the outside interface address (209.165.201.2)
+object network INSIDE-NET
+ subnet 192.168.1.0 255.255.255.0
+ nat (inside,outside) dynamic interface
+ exit
+! Static NAT: publish the DMZ web/DNS/RADIUS server as 209.165.201.5
+object network DMZ-SERVER
+ host 192.168.2.10
+ nat (dmz,outside) static 209.165.201.5
+ exit
+
+! --- Outside ACL (ASA 8.3+ matches the REAL server IP, not the NAT address) ---
+access-list OUTSIDE-IN extended permit udp host 209.165.201.1 host 192.168.2.10 eq 1812
+access-list OUTSIDE-IN extended permit tcp any host 192.168.2.10 eq 80
+access-list OUTSIDE-IN extended permit tcp any host 192.168.2.10 eq 443
+access-list OUTSIDE-IN extended permit udp any host 192.168.2.10 eq 53
+access-list OUTSIDE-IN extended permit icmp any host 192.168.2.10
+access-group OUTSIDE-IN in interface outside
+! No dmz->inside rule: a compromised DMZ host must not reach the inside LAN.
+
+! --- Management: SSH from the inside LAN only ---
+username admin password adminpa55
+aaa authentication ssh console LOCAL
+crypto key generate rsa modulus 1024
+ssh 192.168.1.0 255.255.255.0 inside
+ssh timeout 10
+
+! --- DHCP for inside users ---
+dhcpd address 192.168.1.50-192.168.1.100 inside
+dhcpd dns 192.168.2.10
+dhcpd option 3 ip 192.168.1.1
+dhcpd enable inside
+
+! --- MPF: stateful inspection of ICMP so replies return to inside users ---
+class-map inspection_default
+ match default-inspection-traffic
+ exit
+policy-map global_policy
+ class inspection_default
+  inspect icmp
+  exit
+ exit
+service-policy global_policy global
+
+end
+write memory

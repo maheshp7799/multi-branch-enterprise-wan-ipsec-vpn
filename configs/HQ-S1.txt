@@ -1,0 +1,77 @@
+! ==================================================================
+! HQ-S1  |  Cisco 2960  |  HQ inside access switch
+! F0/1 PC-In-1   F0/23 trunk -> HQ-S2 F0/23   F0/24 -> HQ-ASA G1/3 (inside)
+! ==================================================================
+enable
+configure terminal
+hostname HQ-S1
+no ip domain-lookup
+
+! --- Hardening ---
+service password-encryption
+enable secret ciscoenapa55
+banner motd #
+*** AUTHORIZED ACCESS ONLY ***
+#
+ip domain-name enterprise.lab
+username admin01 privilege 15 secret admin01pa55
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+line console 0
+ password ciscoconpa55
+ login
+ exec-timeout 5 0
+ logging synchronous
+ exit
+line vty 0 4
+ transport input ssh
+ login local
+ exec-timeout 5 0
+ exit
+
+! --- Management SVI ---
+interface vlan 1
+ ip address 192.168.1.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 192.168.1.1
+
+! --- VLANs and trunk ---
+vlan 99
+ name NATIVE
+ exit
+interface FastEthernet0/23
+ description Trunk_to_HQ-S2
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport nonegotiate
+ exit
+interface FastEthernet0/24
+ description Uplink_to_HQ-ASA_inside
+ switchport mode access
+ exit
+
+! --- Access-port security ---
+interface FastEthernet0/1
+ description PC-In-1
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ exit
+
+! --- Shut unused ports ---
+interface range FastEthernet0/2 - 22
+ description UNUSED
+ shutdown
+ exit
+interface range GigabitEthernet0/1 - 2
+ description UNUSED
+ shutdown
+ exit
+
+end
+copy running-config startup-config
