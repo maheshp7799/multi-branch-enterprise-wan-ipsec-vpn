@@ -68,7 +68,7 @@ tools/validate_configs.py  Offline consistency checks (subnets, VPN mirroring, N
 
 ## Quick start
 
-1. Build the topology in Packet Tracer 8.x using the device and cabling tables in [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
+1. This repository has the device configs, not a `.pkt` file. Build the topology in Packet Tracer 8.x using the device and cabling tables in [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
 2. Paste each file from `configs/` into its device. On HQ-R1, BR1-R3 and BR2-R4, reload after enabling the `securityk9` license, then paste the rest.
 3. Set the PCs to DHCP and the servers to their static addresses (see [docs/IP_PLAN.md](docs/IP_PLAN.md)).
 4. Run the verification checklist in the build guide.
