@@ -7,11 +7,11 @@
 | HQ-R1 | 2911 | HWIC-2T in slot 0/3 (power off to insert) |
 | ISP-R2 | 2911 | HWIC-2T in slot 0/3 |
 | BR1-R3 | 2911 | HWIC-2T in slot 0/3 |
-| BR2-R4 | 2911 | — |
-| HQ-ASA | ASA 5506-X | — |
-| HQ-S1, HQ-S2, BR1-S3, BR2-S4, DMZ-SW, ISP-SW | 2960-24TT | — |
-| PC-In-1, PC-In-2, PC-HCM, PC-Staff, PC-Admin, PC-Internet | PC-PT | — |
-| DMZ server, Server 0, Server1 | Server-PT | — |
+| BR2-R4 | 2911 | - |
+| HQ-ASA | ASA 5506-X | - |
+| HQ-S1, HQ-S2, BR1-S3, BR2-S4, DMZ-SW, ISP-SW | 2960-24TT | - |
+| PC-In-1, PC-In-2, PC-HCM, PC-Staff, PC-Admin, PC-Internet | PC-PT | - |
+| DMZ server, Server 0, Server1 | Server-PT | - |
 
 ## 2. Cabling
 
