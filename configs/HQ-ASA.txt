@@ -63,6 +63,7 @@ aaa authentication ssh console LOCAL
 crypto key generate rsa modulus 1024
 ssh 192.168.1.0 255.255.255.0 inside
 ssh timeout 10
+ssh version 2
 
 ! --- DHCP for inside users ---
 dhcpd address 192.168.1.50-192.168.1.100 inside

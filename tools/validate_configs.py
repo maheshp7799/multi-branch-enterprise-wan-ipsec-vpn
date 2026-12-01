@@ -147,6 +147,23 @@ for d in ["BR1-R3", "BR2-R4"]:
 asa = T["HQ-ASA"]
 ok("permit ip any any" not in asa, "ASA has no 'permit ip any any'")
 ok("209.165.201.5 eq" not in asa, "ASA ACL uses the real DMZ IP, not the NAT IP")
+ok("ssh version 2" in asa, "ASA forces SSH version 2")
+
+# 7. Management plane: every IOS device secures all 16 VTY lines with SSH only
+for d, t in T.items():
+    if d == "HQ-ASA":
+        continue
+    vty = re.search(r"line vty (\d+) (\d+)\n((?: .*\n)*)", t)
+    ok(vty is not None and vty.group(1, 2) == ("0", "15") and "transport input ssh" in vty.group(3),
+       f"{d} restricts VTY 0-15 to SSH")
+
+# 8. Switches: every unused port is shut and parked in the BLACKHOLE VLAN
+for d, t in T.items():
+    if not re.search(r"-S\d$", d):
+        continue
+    blocks = re.findall(r"interface range [^\n]+\n description UNUSED\n((?: .*\n)*)", t)
+    ok(bool(blocks) and all("switchport access vlan 999" in b and "shutdown" in b for b in blocks)
+       and "name BLACKHOLE" in t, f"{d} unused ports shut and in BLACKHOLE VLAN 999")
 
 for p in passed:
     print("PASS ", p)

@@ -38,8 +38,8 @@ flowchart LR
 | **Routing** | OSPF area 0 (HQ-R1 ↔ ASA, default originated by R1). Static and default routes at the ISP and branches. | All routers |
 | **VLANs and inter-VLAN routing** | STAFF (10), ADMIN (20), native 99. Router-on-a-stick with 802.1Q subinterfaces. | BR2-R4, BR2-S4 |
 | **DHCP** | ASA for HQ inside. Router pools for Branch 1 and each Branch 2 VLAN. | HQ-ASA, BR1-R3, BR2-R4 |
-| **Device hardening** | SSHv2 only on VTY, local/RADIUS AAA, `login block-for`, encrypted passwords, MOTD banners, exec timeouts | All devices |
-| **Layer 2 security** | Port security (sticky, max 2, restrict), PortFast + BPDU Guard, native VLAN 99, DTP off, unused ports shut | All switches |
+| **Device hardening** | SSHv2 only on all VTY lines (0–15), local/RADIUS AAA, `login block-for`, encrypted passwords, MOTD banners, exec timeouts | All devices |
+| **Layer 2 security** | Port security (sticky, max 2, restrict), PortFast + BPDU Guard, native VLAN 99, DTP off, unused ports shut and parked in BLACKHOLE VLAN 999 | All switches |
 
 ## How traffic flows
 
@@ -63,7 +63,7 @@ configs/                 One ready-to-paste CLI script per device
 docs/IP_PLAN.md          Full addressing and VLAN plan
 docs/BUILD_GUIDE.md      Devices, cabling, build order, verification checklist
 docs/DESIGN_NOTES.md     Design decisions and the projects this was built from
-tools/validate_configs.py  Offline consistency checks (subnets, VPN mirroring, NAT exemption, ZBF)
+tools/validate_configs.py  Offline consistency checks (subnets, VPN mirroring, NAT exemption, ZBF, VTY and unused-port hardening)
 ```
 
 ## Quick start

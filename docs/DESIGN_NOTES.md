@@ -35,6 +35,9 @@ This lab merges two earlier Packet Tracer projects and redesigns them as one net
 | No RSA key on ASA | SSH to the ASA couldn't work | `crypto key generate rsa` added |
 | VLAN 99 not created, unused ports up, no switch hostnames | Didn't match the implementation plan | Added |
 | DHCP pool overlapped static PCs | Possible address conflicts | Pool moved to .50–.100 |
+| Only VTY 0–4 configured | Lines 5–15 kept default settings, so remote access wasn't consistently limited to SSH | `line vty 0 15` with SSH only on every IOS device |
+| Unused switch ports left in VLAN 1 | On HQ switches VLAN 1 is the user LAN, so re-enabling a port joined it directly | Unused ports set to access mode in BLACKHOLE VLAN 999 and shut |
+| ASA SSH version not set | SSH v1 could be negotiated | `ssh version 2` |
 
 ## Future improvements
 

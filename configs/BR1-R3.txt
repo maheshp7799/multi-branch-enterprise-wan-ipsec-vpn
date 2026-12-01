@@ -37,7 +37,7 @@ line console 0
  exec-timeout 15 0
  logging synchronous
  exit
-line vty 0 4
+line vty 0 15
  transport input ssh
  login local
  exec-timeout 15 0

@@ -7,6 +7,11 @@ configure terminal
 hostname BR1-S3
 no ip domain-lookup
 
+! --- Blackhole VLAN for unused ports ---
+vlan 999
+ name BLACKHOLE
+ exit
+
 service password-encryption
 enable secret ciscoenapa55
 banner motd #
@@ -22,7 +27,7 @@ line console 0
  exec-timeout 5 0
  logging synchronous
  exit
-line vty 0 4
+line vty 0 15
  transport input ssh
  login local
  exec-timeout 5 0
@@ -50,10 +55,14 @@ interface range FastEthernet0/1 - 2
 
 interface range FastEthernet0/3 - 23
  description UNUSED
+ switchport mode access
+ switchport access vlan 999
  shutdown
  exit
 interface range GigabitEthernet0/1 - 2
  description UNUSED
+ switchport mode access
+ switchport access vlan 999
  shutdown
  exit
 

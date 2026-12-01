@@ -15,6 +15,16 @@
 | 172.16.30.0/24 | Branch 2 VLAN 10 STAFF | Branch 2 |
 | 172.16.31.0/24 | Branch 2 VLAN 20 ADMIN | Branch 2 |
 
+## VLANs
+
+| VLAN | Name | Where | Purpose |
+|---|---|---|---|
+| 1 | default | HQ-S1, HQ-S2, BR1-S3 | HQ inside / Branch 1 users and switch management |
+| 10 | STAFF | BR2-S4 | Branch 2 staff |
+| 20 | ADMIN | BR2-S4 | Branch 2 admin and switch management |
+| 99 | NATIVE | HQ-S1/S2 trunk, BR2-S4 trunk | Native VLAN on 802.1Q trunks (no hosts) |
+| 999 | BLACKHOLE | All switches | Unused ports, shut down |
+
 Branch 2 uses 172.16.30.0/23, so both VLANs are covered by one wildcard (`172.16.30.0 0.0.1.255`) in the crypto and NAT ACLs.
 
 ## Device interfaces
