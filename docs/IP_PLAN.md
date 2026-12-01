@@ -44,7 +44,7 @@ Branch 2 uses 172.16.30.0/23, so both VLANs are covered by one wildcard (`172.16
 | BR1-R3 | S0/3/1 | 10.20.20.2 | 255.255.255.252 | WAN, OUT-ZONE, NAT outside, crypto map |
 | BR2-R4 | G0/0.10 | 172.16.30.1 | 255.255.255.0 | VLAN 10 gateway |
 | BR2-R4 | G0/0.20 | 172.16.31.1 | 255.255.255.0 | VLAN 20 gateway |
-| BR2-R4 | G0/0.99 | - | — | Native VLAN 99 |
+| BR2-R4 | G0/0.99 | - | - | Native VLAN 99 |
 | BR2-R4 | G0/1 | 10.30.30.2 | 255.255.255.252 | WAN, NAT outside, crypto map |
 | HQ-S1 | VLAN 1 | 192.168.1.2 | 255.255.255.0 | GW 192.168.1.1 |
 | HQ-S2 | VLAN 1 | 192.168.1.3 | 255.255.255.0 | GW 192.168.1.1 |
